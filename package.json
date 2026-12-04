@@ -10,8 +10,6 @@
     "catalog:anvisa": "node scripts/build-anvisa-medication-index.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.7.0",
-    "@supabase/supabase-js": "^2.81.0",
     "jspdf": "^4.2.1",
     "next": "16.4.3",
     "pdf-lib": "^1.17.1",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LocalDataControls from "@/components/local-data-controls";
 import MedicationSearch from "@/components/medication-search";
 
 const documents = [
@@ -89,7 +90,8 @@ export default function Home() {
 
         <aside className="rounded-2xl border border-green-400 bg-white/90 px-5 py-4 text-xs leading-5 text-slate-700 shadow-sm shadow-black/20">
           <h2 className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-900">Privacidade dos dados</h2>
-          Os dados de pacientes e profissionais ficam apenas na memória desta sessão e não são enviados a um servidor. A busca de medicamentos envia somente o termo pesquisado ao servidor para consultar o catálogo, sem dados do paciente. Na ficha antirrábica, o preenchimento e o PDF permanecem no navegador.
+          Os dados e sugestões salvos ficam no armazenamento local deste navegador, não são enviados a um servidor e podem ser apagados por aqui. Use somente em um dispositivo privado. A busca de medicamentos envia somente o termo pesquisado ao servidor para consultar o catálogo, sem dados do paciente. Na ficha antirrábica, o preenchimento e o PDF permanecem no navegador.
+          <LocalDataControls />
         </aside>
       </div>
     </main>

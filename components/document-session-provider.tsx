@@ -93,15 +93,25 @@ type DocumentSessionContextValue = {
   institutions: InstitutionSuggestion[];
   savedValues: SavedValue[];
   patients: SavedPatient[];
+  localCacheLoaded: boolean;
   updateSharedData: (values: Partial<SharedDocumentData>) => void;
   rememberInstitution: (institution: InstitutionSuggestion) => void;
   clearSharedData: () => void;
+  clearSavedData: () => void;
   rememberValues: (entries: SavedValue[]) => void;
   rememberCurrentPatient: () => void;
   applyPatient: (patient: SavedPatient) => void;
 };
 
 const DocumentSessionContext = createContext<DocumentSessionContextValue | null>(null);
+const localCacheKey = "domeulop2.saved-data.v1";
+
+type LocalSavedData = {
+  professionals: ProfessionalSuggestion[];
+  institutions: InstitutionSuggestion[];
+  savedValues: SavedValue[];
+  patients: SavedPatient[];
+};
 
 function normalize(value: string) {
   return value.trim().toLocaleLowerCase("pt-BR");
@@ -126,6 +136,74 @@ function pickPatientData(source: SharedDocumentData) {
   return data;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readLocalSavedData(): LocalSavedData | null {
+  try {
+    const stored = window.localStorage.getItem(localCacheKey);
+    if (!stored) return null;
+    const parsed: unknown = JSON.parse(stored);
+    if (!isRecord(parsed)) return null;
+
+    return {
+      professionals: Array.isArray(parsed.professionals)
+        ? parsed.professionals.filter((item): item is ProfessionalSuggestion =>
+          isRecord(item) &&
+          typeof item.nome === "string" &&
+          typeof item.crm === "string" &&
+          typeof item.cidadeEstado === "string" &&
+          typeof item.documentoTipo === "string" &&
+          typeof item.documentoNumero === "string",
+        ).slice(0, 500).map((item) => ({
+          nome: item.nome.slice(0, 200),
+          crm: item.crm.slice(0, 80),
+          cidadeEstado: item.cidadeEstado.slice(0, 200),
+          documentoTipo: item.documentoTipo.slice(0, 40),
+          documentoNumero: item.documentoNumero.slice(0, 80),
+        }))
+        : [],
+      institutions: Array.isArray(parsed.institutions)
+        ? parsed.institutions.filter((item): item is InstitutionSuggestion =>
+          isRecord(item) &&
+          typeof item.nome === "string" &&
+          typeof item.cnes === "string" &&
+          typeof item.endereco === "string",
+        ).slice(0, 500).map((item) => ({
+          nome: item.nome.slice(0, 200),
+          cnes: item.cnes.slice(0, 7),
+          endereco: item.endereco.slice(0, 500),
+        }))
+        : [],
+      savedValues: Array.isArray(parsed.savedValues)
+        ? parsed.savedValues.filter((item): item is SavedValue =>
+          isRecord(item) &&
+          typeof item.field === "string" &&
+          typeof item.value === "string" &&
+          typeof item.detail === "string",
+        ).slice(0, 1500).map((item) => ({
+          field: item.field.slice(0, 100),
+          value: item.value.slice(0, 500),
+          detail: item.detail.slice(0, 2000),
+        }))
+        : [],
+      patients: Array.isArray(parsed.patients)
+        ? parsed.patients.flatMap((item): SavedPatient[] => {
+          if (!isRecord(item) || typeof item.nome !== "string" || !isRecord(item.data)) return [];
+          const data: Partial<SharedDocumentData> = {};
+          for (const key of patientFieldKeys) {
+            if (typeof item.data[key] === "string") data[key] = (item.data[key] as string).slice(0, 300);
+          }
+          return [{ nome: item.nome.slice(0, 200), data }];
+        }).slice(0, 500)
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function DocumentSessionProvider({ children }: { children: ReactNode }) {
   const [sharedData, setSharedData] = useState<SharedDocumentData>(emptySharedData);
   const sharedDataRef = useRef(sharedData);
@@ -135,6 +213,26 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
   const [savedValues, setSavedValues] = useState<SavedValue[]>([]);
   const [patients, setPatients] = useState<SavedPatient[]>([]);
   const patientsRef = useRef<SavedPatient[]>([]);
+  const [localCacheLoaded, setLocalCacheLoaded] = useState(false);
+  const cacheHydrationTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const cachedData = readLocalSavedData();
+    cacheHydrationTimer.current = window.setTimeout(() => {
+      if (cachedData) {
+        setProfessionals(cachedData.professionals);
+        setInstitutions(cachedData.institutions);
+        institutionsRef.current = cachedData.institutions;
+        setSavedValues(cachedData.savedValues);
+        setPatients(cachedData.patients);
+        patientsRef.current = cachedData.patients;
+      }
+      setLocalCacheLoaded(true);
+    }, 0);
+    return () => {
+      if (cacheHydrationTimer.current !== null) window.clearTimeout(cacheHydrationTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     sharedDataRef.current = sharedData;
@@ -143,6 +241,23 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     patientsRef.current = patients;
   }, [patients]);
+
+  useEffect(() => {
+    if (!localCacheLoaded) return;
+    try {
+      window.localStorage.setItem(localCacheKey, JSON.stringify({
+        professionals: professionals.slice(-500),
+        institutions: institutions.slice(-500),
+        savedValues: savedValues.slice(-1500),
+        patients: patients.slice(-500).map((patient) => ({
+          nome: patient.nome.slice(0, 200),
+          data: patient.data,
+        })),
+      }));
+    } catch {
+      // Browser storage may be unavailable or full.
+    }
+  }, [institutions, localCacheLoaded, patients, professionals, savedValues]);
 
   const rememberInstitution = useCallback((institution: InstitutionSuggestion) => {
     const nome = institution.nome.trim();
@@ -214,6 +329,22 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
     setSharedData(emptySharedData);
   }, []);
 
+  const clearSavedData = useCallback(() => {
+    setProfessionals([]);
+    setInstitutions([]);
+    institutionsRef.current = [];
+    setSavedValues([]);
+    setPatients([]);
+    patientsRef.current = [];
+    if (cacheHydrationTimer.current !== null) window.clearTimeout(cacheHydrationTimer.current);
+    setLocalCacheLoaded(true);
+    try {
+      window.localStorage.removeItem(localCacheKey);
+    } catch {
+      // Browser storage may be unavailable.
+    }
+  }, []);
+
   const rememberValues = useCallback((entries: SavedValue[]) => {
     const accepted: SavedValue[] = [];
     for (const entry of entries) {
@@ -276,9 +407,11 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
     institutions,
     savedValues,
     patients,
+    localCacheLoaded,
     updateSharedData,
     rememberInstitution,
     clearSharedData,
+    clearSavedData,
     rememberValues,
     rememberCurrentPatient,
     applyPatient,
@@ -288,9 +421,11 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
     institutions,
     savedValues,
     patients,
+    localCacheLoaded,
     updateSharedData,
     rememberInstitution,
     clearSharedData,
+    clearSavedData,
     rememberValues,
     rememberCurrentPatient,
     applyPatient,

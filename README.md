@@ -21,7 +21,7 @@ Aplicação em Next.js para auxiliar a criação de receitas, atestados, pedidos
 - Busca de medicamentos na página inicial e autocomplete em cada medicamento da receita pelo CATMAT e por registros ativos da Anvisa, com link para a busca do produto no Bulário oficial
 - Calculadora aritmética de dose por peso usando parâmetros da bula informados e conferidos pelo profissional
 - Receita de medicamento manipulado em texto livre
-- Sugestões de pacientes, profissionais e valores disponíveis durante a sessão atual
+- Sugestões de pacientes, profissionais e valores salvas somente no navegador e reutilizadas entre sessões
 - Aviso explícito sobre privacidade e necessidade de consentimento
 - Visualização em tempo real do documento pronto para copiar e usar
 
@@ -81,7 +81,7 @@ Nada é enviado a um servidor nesse processo: o favorito roda inteiramente no na
 - O formulário solicita apenas os dados indispensáveis para cada documento.
 - Sugere-se evitar armazenamento em planilhas ou canais inseguros.
 - Não há busca automática de CPF.
-- Os dados preenchidos e as sugestões de pacientes, profissionais, estabelecimentos e valores ficam somente na memória da sessão do navegador. Não são enviados nem persistidos pelo aplicativo.
+- Os dados preenchidos ficam na memória da sessão. As sugestões salvas de pacientes, profissionais, estabelecimentos e valores ficam somente no armazenamento local do navegador, não são enviadas a um servidor e podem ser apagadas na página inicial. Em dispositivo compartilhado, use um perfil privado do navegador e apague os dados ao terminar.
 - O PDF da bula é lido no navegador do usuário; o arquivo e o texto extraído não são enviados nem salvos pelo aplicativo.
 - A página de atendimento antirrábico não consulta nem transmite dados clínicos; a ficha preenchida é gerada localmente no navegador e não é salva pela aplicação.
 - A unidade notificadora e o CNES da ficha antirrábica são independentes do estabelecimento usado em receitas, atestados, pedidos de exames e APAC.
