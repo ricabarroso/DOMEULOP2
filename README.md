@@ -21,9 +21,7 @@ Aplicação em Next.js para auxiliar a criação de receitas, atestados, pedidos
 - Busca de medicamentos na página inicial e autocomplete em cada medicamento da receita pelo CATMAT e por registros ativos da Anvisa, com link para a busca do produto no Bulário oficial
 - Calculadora aritmética de dose por peso usando parâmetros da bula informados e conferidos pelo profissional
 - Receita de medicamento manipulado em texto livre
-- Modelos de prescrição por doença, salvos na conta e carregados com um clique
-- Login com e-mail e senha, recuperação de senha por e-mail, aprovação administrativa de novas contas e revogação de acessos
-- Link de recuperação compatível com abertura em outro navegador ou pelo aplicativo de e-mail do celular
+- Sugestões de pacientes, profissionais e valores disponíveis durante a sessão atual
 - Aviso explícito sobre privacidade e necessidade de consentimento
 - Visualização em tempo real do documento pronto para copiar e usar
 
@@ -33,9 +31,6 @@ Aplicação em Next.js para auxiliar a criação de receitas, atestados, pedidos
 - `/atestado` — atestado médico
 - `/pedido-exames` — pedido de exames
 - `/apac` — APAC
-- `/login` — login com e-mail e senha
-- `/reset-password` — criação de uma nova senha após validar o link enviado por e-mail
-- `/pending` — aviso de cadastro aguardando aprovação
 - `/atendimento-antirrabico` — preenchimento, pré-visualização, impressão e download da ficha de Atendimento Anti-Rábico Humano
 
 O caminho `/atendimento-antirrabico` usa como base, sem alterar o conteúdo impresso, o PDF original indicado pelo usuário e baixado do [portal oficial do SINAN](https://portalsinan.saude.gov.br/images/documentos/Agravos/Atendimento%20Anti-rabico/anti_rabico_v5.pdf), armazenado em `public/atendimento-antirrabico.pdf`. A aplicação coloca os dados digitados sobre uma cópia local desse arquivo para gerar o PDF preenchido. O PDF indica SVS — 27/09/2005; confirme a versão e as orientações vigentes antes de usar.
@@ -86,10 +81,8 @@ Nada é enviado a um servidor nesse processo: o favorito roda inteiramente no na
 - O formulário solicita apenas os dados indispensáveis para cada documento.
 - Sugere-se evitar armazenamento em planilhas ou canais inseguros.
 - Não há busca automática de CPF.
-- Os dados preenchidos no documento ficam na memória da sessão. Para agilizar preenchimentos futuros, sugestões de pacientes e profissionais podem ser salvas na conta do usuário no Supabase, protegidas por regras de acesso por usuário; não são compartilhadas entre contas.
+- Os dados preenchidos e as sugestões de pacientes, profissionais, estabelecimentos e valores ficam somente na memória da sessão do navegador. Não são enviados nem persistidos pelo aplicativo.
 - O PDF da bula é lido no navegador do usuário; o arquivo e o texto extraído não são enviados nem salvos pelo aplicativo.
-- Os modelos de prescrição persistidos contêm somente doença/diagnóstico e dados da prescrição. Eles são vinculados à conta autenticada e protegidos por políticas RLS para que cada usuário acesse somente os próprios modelos.
-- O login é fornecido pelo Supabase Auth com e-mail e senha (confirmação de e-mail obrigatória). Os três endereços autorizados abaixo têm acesso imediato e podem aprovar novos cadastros ou revogar o acesso de outras contas; outros usuários aguardam aprovação.
 - A página de atendimento antirrábico não consulta nem transmite dados clínicos; a ficha preenchida é gerada localmente no navegador e não é salva pela aplicação.
 - A unidade notificadora e o CNES da ficha antirrábica são independentes do estabelecimento usado em receitas, atestados, pedidos de exames e APAC.
 - A consulta de CNS é somente para identificar profissionais na fonte pública do CNES; dados de pacientes não são pesquisados nem enviados a esse serviço.
@@ -103,34 +96,6 @@ npm run dev
 ```
 
 A aplicação fica disponível em `http://localhost:3000`. O projeto requer uma versão do Node.js compatível com Next.js 16 (20.9 ou superior).
-
-## Configuração de contas e modelos de prescrição
-
-O login e o armazenamento por conta exigem um projeto Supabase configurado:
-
-1. Aplique as migrations `supabase/migrations/20261028000000_account_prescription_templates.sql` e `supabase/migrations/20261104000000_revoke_app_user_approval.sql` no banco do projeto.
-2. Crie `.env.local` na raiz com os valores do projeto Supabase:
-
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
-   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua_chave_publicavel
-   ```
-
-3. No Supabase Auth, mantenha o provedor Email habilitado com "Confirm email" ligado (não desligue: evita cadastro com e-mail de administrador alheio).
-   - Configure um servidor SMTP próprio em **Authentication → SMTP Settings** para cadastro e recuperação de senha em produção. O serviço de e-mail padrão do Supabase limita o projeto a 2 e-mails por hora, compartilhados entre cadastro e recuperação; trocar de endereço não contorna esse limite. Consulte os [limites de autenticação do Supabase](https://supabase.com/docs/guides/auth/rate-limits).
-   - Aplique também a migração `supabase/migrations/20261105000000_account_saved_entries.sql`: ela guarda, por conta, os prescritores (nome, CRM, cidade/estado, CNS ou CPF) e os estabelecimentos (CNES, nome, endereço) usados, que aparecem como listas de seleção rápida nos campos.
-   - Aplique ainda `supabase/migrations/20261105010000_account_saved_values.sql`: guarda, por conta, pacientes (nome, CNS, mãe, endereço, telefone), medicamentos, exames, procedimentos (código↔nome), diagnósticos↔CID e investigador do antirrábico. O CNS do paciente continua sem ir ao CNES e o PDF antirrábico continua sendo gerado localmente.
-4. No Supabase Auth, configure a URL do site e inclua o callback na lista de redirecionamentos permitidos:
-   - `http://localhost:3000/auth/callback`
-   - `http://localhost:3000/reset-password`
-   - A URL equivalente com o domínio de produção.
-
-   Provedores OAuth habilitados também precisam ter o callback configurado no respectivo provedor.
-5. Os endereços `ricardobarroso.med@gmail.com`, `ricardo-barroso@hotmail.com` e `rica_bol@hotmail.com` são aprovados automaticamente e podem aceitar cadastros pendentes na página inicial. Outros emails entram como pendentes até um desses administradores aprovar.
-
-Na Vercel, configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nas variáveis de ambiente do projeto e inclua o domínio de produção no site URL e nas URLs de callback permitidas do Supabase e dos provedores.
-
-Não use a chave `service_role` no navegador nem a envie ao repositório. Os modelos ficam vinculados ao usuário por políticas RLS; não são armazenados dados de pacientes nesses modelos.
 
 ## Build
 
