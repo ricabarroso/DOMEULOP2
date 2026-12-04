@@ -25,7 +25,7 @@ const documents = [
     href: "/apac",
     title: "APAC",
     description: "Estruture procedimento, justificativa e dados do estabelecimento.",
-    accent: "from-green-800 via-green-500 to-emerald-800",
+    accent: "from-neutral-950 via-neutral-700 to-neutral-950",
   },
   {
     href: "/atendimento-antirrabico",
