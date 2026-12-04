@@ -1,5 +1,4 @@
 import Link from "next/link";
-import AccountDashboard from "@/components/account-dashboard";
 import MedicationSearch from "@/components/medication-search";
 
 const documents = [
@@ -58,14 +57,6 @@ export default function Home() {
           </Link>
         </header>
 
-        <section aria-label="Conta e acesso" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-green-400 bg-white/95 px-5 py-4 shadow-lg shadow-black/20">
-          <div>
-            <h2 className="text-base font-semibold text-emerald-950">Acesso à plataforma</h2>
-            <p className="mt-0.5 text-sm text-slate-600">Entre para acessar sua conta e seus modelos salvos.</p>
-          </div>
-          <AccountDashboard />
-        </section>
-
         <MedicationSearch />
 
         <section id="documentos" aria-labelledby="documents-heading">
@@ -98,7 +89,7 @@ export default function Home() {
 
         <aside className="rounded-2xl border border-green-400 bg-white/90 px-5 py-4 text-xs leading-5 text-slate-700 shadow-sm shadow-black/20">
           <h2 className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-900">Privacidade dos dados</h2>
-          Modelos de prescrição são armazenados na conta autenticada. Os dados de pacientes e profissionais ficam apenas na memória desta sessão e não são enviados ao Supabase. A busca de medicamentos envia somente o termo pesquisado ao servidor para consultar o catálogo, sem dados do paciente. Na ficha antirrábica, o preenchimento e o PDF permanecem no navegador.
+          Os dados de pacientes e profissionais ficam apenas na memória desta sessão e não são enviados a um servidor. A busca de medicamentos envia somente o termo pesquisado ao servidor para consultar o catálogo, sem dados do paciente. Na ficha antirrábica, o preenchimento e o PDF permanecem no navegador.
         </aside>
       </div>
     </main>

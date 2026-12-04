@@ -22,7 +22,7 @@ const marcellus = Marcellus({
 
 export const metadata: Metadata = {
   title: "Gerador de Documentos Médicos",
-  description: "Gerador de documentos médicos com acesso autenticado e modelos de prescrição por conta.",
+  description: "Gerador de documentos médicos com preenchimento local e geração de PDFs.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

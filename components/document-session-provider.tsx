@@ -2,8 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
-import type { Json } from "@/lib/supabase/database.types";
 
 export type SharedDocumentData = {
   paciente: string;
@@ -137,12 +135,6 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
   const [savedValues, setSavedValues] = useState<SavedValue[]>([]);
   const [patients, setPatients] = useState<SavedPatient[]>([]);
   const patientsRef = useRef<SavedPatient[]>([]);
-  const userIdRef = useRef<string | null>(null);
-  const pendingProfessionals = useRef(new Map<string, ProfessionalSuggestion>());
-  const pendingInstitutions = useRef(new Map<string, InstitutionSuggestion>());
-  const pendingValues = useRef(new Map<string, SavedValue>());
-  const pendingPatients = useRef(new Map<string, SavedPatient>());
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     sharedDataRef.current = sharedData;
@@ -151,82 +143,6 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     patientsRef.current = patients;
   }, [patients]);
-
-  const flushSaves = useCallback(async () => {
-    const userId = userIdRef.current;
-    const professionalRows = [...pendingProfessionals.current.entries()];
-    const institutionRows = [...pendingInstitutions.current.entries()];
-    const valueRows = [...pendingValues.current.entries()];
-    const patientRows = [...pendingPatients.current.entries()];
-    pendingProfessionals.current.clear();
-    pendingInstitutions.current.clear();
-    pendingValues.current.clear();
-    pendingPatients.current.clear();
-    if (!userId || (!professionalRows.length && !institutionRows.length && !valueRows.length && !patientRows.length)) return;
-
-    const supabase = createClient();
-    const now = new Date().toISOString();
-    if (valueRows.length) {
-      await supabase.from("saved_values").upsert(
-        valueRows.map(([key, item]) => ({
-          user_id: userId,
-          field_key: item.field,
-          value_key: key.slice(item.field.length + 1),
-          value: item.value,
-          detail: item.detail,
-          updated_at: now,
-        })),
-        { onConflict: "user_id,field_key,value_key" },
-      );
-    }
-    if (patientRows.length) {
-      await supabase.from("saved_patients").upsert(
-        patientRows.map(([entryKey, item]) => ({
-          user_id: userId,
-          entry_key: entryKey,
-          nome: item.nome,
-          data: item.data as Json,
-          updated_at: now,
-        })),
-        { onConflict: "user_id,entry_key" },
-      );
-    }
-    if (professionalRows.length) {
-      await supabase.from("saved_professionals").upsert(
-        professionalRows.map(([entryKey, item]) => ({
-          user_id: userId,
-          entry_key: entryKey,
-          nome: item.nome,
-          crm: item.crm,
-          cidade_estado: item.cidadeEstado,
-          documento_tipo: item.documentoTipo,
-          documento_numero: item.documentoNumero,
-          updated_at: now,
-        })),
-        { onConflict: "user_id,entry_key" },
-      );
-    }
-    if (institutionRows.length) {
-      await supabase.from("saved_institutions").upsert(
-        institutionRows.map(([entryKey, item]) => ({
-          user_id: userId,
-          entry_key: entryKey,
-          nome: item.nome,
-          cnes: item.cnes,
-          endereco: item.endereco,
-          updated_at: now,
-        })),
-        { onConflict: "user_id,entry_key" },
-      );
-    }
-  }, []);
-
-  const scheduleSave = useCallback(() => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void flushSaves();
-    }, 800);
-  }, [flushSaves]);
 
   const rememberInstitution = useCallback((institution: InstitutionSuggestion) => {
     const nome = institution.nome.trim();
@@ -243,78 +159,6 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
       entry,
     ];
     setInstitutions(institutionsRef.current);
-    pendingInstitutions.current.set(cnes, entry);
-    scheduleSave();
-  }, [scheduleSave]);
-
-  useEffect(() => {
-    let supabase: ReturnType<typeof createClient>;
-    try {
-      supabase = createClient();
-    } catch {
-      return;
-    }
-
-    const loadSaved = async (userId: string | null) => {
-      userIdRef.current = userId;
-      if (!userId) {
-        setProfessionals([]);
-        setInstitutions([]);
-        institutionsRef.current = [];
-        setSavedValues([]);
-        setPatients([]);
-        return;
-      }
-      const [professionalResult, institutionResult, valueResult, patientResult] = await Promise.all([
-        supabase.from("saved_professionals").select("*").eq("user_id", userId).order("nome"),
-        supabase.from("saved_institutions").select("*").eq("user_id", userId).order("nome"),
-        supabase.from("saved_values").select("*").eq("user_id", userId).order("value").limit(5000),
-        supabase.from("saved_patients").select("*").eq("user_id", userId).order("nome").limit(5000),
-      ]);
-      if (userIdRef.current !== userId) return;
-      setSavedValues(
-        (valueResult.data ?? []).map((row) => ({ field: row.field_key, value: row.value, detail: row.detail })),
-      );
-      setPatients(
-        (patientResult.data ?? []).map((row) => ({
-          nome: row.nome,
-          data: (typeof row.data === "object" && row.data !== null && !Array.isArray(row.data)
-            ? row.data
-            : {}) as Partial<SharedDocumentData>,
-        })),
-      );
-      setProfessionals(
-        (professionalResult.data ?? []).map((row) => ({
-          nome: row.nome,
-          crm: row.crm,
-          cidadeEstado: row.cidade_estado,
-          documentoTipo: row.documento_tipo,
-          documentoNumero: row.documento_numero,
-        })),
-      );
-      const loadedInstitutions = (institutionResult.data ?? []).map((row) => ({
-        nome: row.nome,
-        cnes: row.cnes,
-        endereco: row.endereco,
-      }));
-      institutionsRef.current = loadedInstitutions;
-      setInstitutions(loadedInstitutions);
-    };
-
-    void supabase.auth.getUser().then(({ data }) => loadSaved(data.user?.id ?? null));
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUserId = session?.user.id ?? null;
-      if (nextUserId === userIdRef.current) return;
-      // Evita misturar dados entre contas no mesmo navegador.
-      sharedDataRef.current = emptySharedData;
-      setSharedData(emptySharedData);
-      pendingProfessionals.current.clear();
-      pendingInstitutions.current.clear();
-      pendingValues.current.clear();
-      pendingPatients.current.clear();
-      void loadSaved(nextUserId);
-    });
-    return () => subscription.subscription.unsubscribe();
   }, []);
 
   const updateSharedData = useCallback((values: Partial<SharedDocumentData>) => {
@@ -362,10 +206,8 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
         ...previous.filter((item) => normalize(item.nome) !== normalize(entry.nome)),
         entry,
       ]);
-      pendingProfessionals.current.set(normalize(entry.nome), entry);
-      scheduleSave();
     }
-  }, [scheduleSave]);
+  }, []);
 
   const clearSharedData = useCallback(() => {
     sharedDataRef.current = emptySharedData;
@@ -393,11 +235,7 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
-    for (const entry of accepted) {
-      pendingValues.current.set(`${entry.field}|${normalize(entry.value)}`, entry);
-    }
-    scheduleSave();
-  }, [scheduleSave]);
+  }, []);
 
   const rememberCurrentPatient = useCallback(() => {
     const current = sharedDataRef.current;
@@ -415,9 +253,7 @@ export function DocumentSessionProvider({ children }: { children: ReactNode }) {
       ...previous.filter((item) => patientEntryKey(item.data) !== entryKey),
       entry,
     ]);
-    pendingPatients.current.set(entryKey, entry);
-    scheduleSave();
-  }, [scheduleSave]);
+  }, []);
 
   const applyPatient = useCallback((patient: SavedPatient) => {
     const values: Partial<SharedDocumentData> = {};

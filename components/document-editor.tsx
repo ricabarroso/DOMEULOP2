@@ -14,7 +14,6 @@ import SavedDatalists, {
   findSavedByValue,
   parseSavedDetail,
 } from "@/components/saved-datalists";
-import PrescriptionTemplateManager from "@/components/prescription-template-manager";
 import SisregImportButton from "@/components/sisreg-import-button";
 import MedicationAutocomplete from "@/components/medication-autocomplete";
 import { medicationDisplayName, type MedicationCatalogEntry } from "@/lib/medication-catalog";
@@ -1026,17 +1025,6 @@ export default function DocumentEditor({
                           </button>
                           </>
                         )}
-                        <PrescriptionTemplateManager
-                          prescriptionType={form.prescriptionType}
-                          medications={form.medicamentos}
-                          compoundingText={form.compoundingText}
-                          onLoad={(template) => setForm((previous) => ({
-                            ...previous,
-                            prescriptionType: template.prescriptionType,
-                            medicamentos: template.medications,
-                            compoundingText: template.compoundingText,
-                          }))}
-                        />
                       </div>
                     </FormSection>
                   )}
